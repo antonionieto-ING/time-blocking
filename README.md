@@ -1,59 +1,58 @@
-# Rumbo
+# Rumbo — Agenda de Time-Blocking y Prioridad Visual
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.1.
+**Rumbo** es una aplicación web de *time-blocking* construida con **Angular** y pensada para organizar el día sin fricción. Combina un buzón rápido de tareas con una línea de tiempo visual diaria y un motor de prioridad inteligente.
 
-## Development server
+## Características principales (MVP)
 
-To start a local development server, run:
+- **Buzón rápido**: añade tareas y hábitos sin preocuparte por la fecha (categoría, duración estimada, prioridad y nivel de energía).
+- **Línea de tiempo visual (08:00 – 20:00)**: arrastra tareas desde el buzón o muévelas entre franjas horarias de 30 minutos con `@angular/cdk/drag-drop`.
+- **Motor de prioridad («Organizar mi día»)**: ordena las tareas pendientes del buzón por puntuación (prioridad, energía y duración) y las encaja automáticamente en los huecos libres del calendario.
+- **Control de capacidad**: indicador en tiempo real de las horas planificadas y aviso visual en caso de sobrecarga.
+- **Persistencia local + datos de ejemplo**: guarda automáticamente en `localStorage` con validación de esquema e incluye un botón **«Cargar ejemplo»** para probar la app al instante.
+- **Tema oscuro / claro mate** y diseño *responsive*.
 
-```bash
-ng serve
-```
+## Stack técnico
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+- **Angular 21** (Standalone Components + Signals)
+- **Angular CDK** (`@angular/cdk/drag-drop`)
+- **SCSS** con variables CSS para tematización
 
-## Code scaffolding
+## Cómo arrancarlo en local
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+### Requisitos previos
 
-```bash
-ng generate component component-name
-```
+- [Node.js](https://nodejs.org/) (v20 o superior recomendado)
+- npm
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+### Instalación y ejecución
 
-```bash
-ng generate --help
-```
+1. Clona el repositorio:
+   ```bash
+   git clone https://github.com/antonionieto-ING/time-blocking.git
+   cd time-blocking
+   ```
 
-## Building
+2. Instala las dependencias:
+   ```bash
+   npm install
+   ```
 
-To build the project run:
+3. Arranca el servidor de desarrollo:
+   ```bash
+   npm start
+   ```
 
-```bash
-ng build
-```
+4. Abre tu navegador en `http://localhost:4200`.
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
+### Build de producción
 
 ```bash
-ng e2e
+npx ng build
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+Los archivos compilados se generarán en `dist/rumbo`.
 
-## Additional Resources
+## Roadmap
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+- **Fase 1 (Actual)**: MVP funcional en local con `localStorage`, Drag & Drop y motor de prioridad determinista.
+- **Fase 2**: Autenticación y persistencia en la nube (Supabase / Firebase) + recomendaciones de planificación asistidas por IA.
