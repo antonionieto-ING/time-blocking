@@ -1,0 +1,297 @@
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import {
+  DayCapacityStatus,
+  EnergyLevel,
+  PriorityLevel,
+  SLOT_STEP_MINUTES,
+  TIMELINE_END_HOUR,
+  TIMELINE_START_HOUR,
+  TaskCategory,
+  TaskItem,
+} from '../models/task.model';
+import { StorageService } from './storage.service';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class PlannerService {
+  private readonly storage = inject(StorageService);
+
+  readonly tasks = signal<TaskItem[]>(this.storage.loadTasks());
+  readonly theme = signal<'dark' | 'light'>(this.storage.loadTheme());
+  readonly statusMessage = signal<string | null>(null);
+
+  readonly inboxTasks = computed(() =>
+    this.tasks().filter((t) => t.scheduledStartHour === null)
+  );
+
+  readonly scheduledTasks = computed(() =>
+    this.tasks()
+      .filter((t) => t.scheduledStartHour !== null)
+      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0))
+  );
+
+  readonly dayCapacity = computed<DayCapacityStatus>(() => {
+    const availableMinutes = (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * 60;
+    const totalScheduledMinutes = this.scheduledTasks().reduce(
+      (acc, t) => acc + t.durationMinutes,
+      0
+    );
+    const utilizationPercent = Math.min(
+      100,
+      Math.round((totalScheduledMinutes / availableMinutes) * 100)
+    );
+    return {
+      isOverloaded: totalScheduledMinutes > availableMinutes,
+      totalScheduledMinutes,
+      availableMinutes,
+      utilizationPercent,
+    };
+  });
+
+  constructor() {
+    effect(() => {
+      this.storage.saveTasks(this.tasks());
+    });
+
+    effect(() => {
+      const currentTheme = this.theme();
+      this.storage.saveTheme(currentTheme);
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-theme', currentTheme);
+      }
+    });
+  }
+
+  toggleTheme(): void {
+    this.theme.update((t) => (t === 'dark' ? 'light' : 'dark'));
+  }
+
+  addTask(input: {
+    title: string;
+    category: TaskCategory;
+    durationMinutes: number;
+    priority: PriorityLevel;
+    energy: EnergyLevel;
+  }): void {
+    const cleanTitle = input.title.trim().slice(0, 120);
+    if (!cleanTitle) return;
+
+    const newTask: TaskItem = {
+      id: crypto.randomUUID(),
+      title: cleanTitle,
+      category: input.category,
+      durationMinutes: input.durationMinutes,
+      priority: input.priority,
+      energy: input.energy,
+      completed: false,
+      scheduledStartHour: null,
+    };
+
+    this.tasks.update((list) => [newTask, ...list]);
+  }
+
+  scheduleTask(taskId: string, startHour: number): void {
+    const clampedHour = Math.max(
+      TIMELINE_START_HOUR,
+      Math.min(TIMELINE_END_HOUR - 0.5, startHour)
+    );
+    this.tasks.update((list) =>
+      list.map((t) =>
+        t.id === taskId ? { ...t, scheduledStartHour: clampedHour } : t
+      )
+    );
+  }
+
+  unscheduleTask(taskId: string): void {
+    this.tasks.update((list) =>
+      list.map((t) =>
+        t.id === taskId ? { ...t, scheduledStartHour: null } : t
+      )
+    );
+  }
+
+  toggleComplete(taskId: string): void {
+    this.tasks.update((list) =>
+      list.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
+    );
+  }
+
+  deleteTask(taskId: string): void {
+    this.tasks.update((list) => list.filter((t) => t.id !== taskId));
+  }
+
+  /**
+   * Motor de prioridad visual:
+   * Ordena las tareas del buzón por puntuación (prioridad + energía + duración)
+   * y las encaja en los huecos libres del calendario.
+   */
+  organizeMyDay(): void {
+    const pendingInbox = this.inboxTasks().filter((t) => !t.completed);
+    if (pendingInbox.length === 0) {
+      this.showStatus('No hay tareas pendientes en el buzón para organizar.');
+      return;
+    }
+
+    const energyWeight: Record<EnergyLevel, number> = {
+      high: 3,
+      medium: 2,
+      low: 1,
+    };
+
+    const scored = [...pendingInbox].sort((a, b) => {
+      const scoreA = a.priority * 10 + energyWeight[a.energy] * 3 - a.durationMinutes / 60;
+      const scoreB = b.priority * 10 + energyWeight[b.energy] * 3 - b.durationMinutes / 60;
+      return scoreB - scoreA;
+    });
+
+    const occupied = this.scheduledTasks().map((t) => ({
+      start: t.scheduledStartHour ?? 0,
+      end: (t.scheduledStartHour ?? 0) + t.durationMinutes / 60,
+    }));
+
+    const updates = new Map<string, number>();
+    let placedCount = 0;
+
+    for (const task of scored) {
+      const durationHours = task.durationMinutes / 60;
+      const slot = this.findFreeSlot(occupied, durationHours);
+      if (slot !== null) {
+        updates.set(task.id, slot);
+        occupied.push({ start: slot, end: slot + durationHours });
+        placedCount++;
+      }
+    }
+
+    if (updates.size > 0) {
+      this.tasks.update((list) =>
+        list.map((t) => {
+          const newStart = updates.get(t.id);
+          return newStart !== undefined ? { ...t, scheduledStartHour: newStart } : t;
+        })
+      );
+    }
+
+    const unplaced = scored.length - placedCount;
+    if (unplaced > 0) {
+      this.showStatus(
+        `Organizadas ${placedCount} tareas. ${unplaced} no caben hoy (día completo).`
+      );
+    } else {
+      this.showStatus(`¡Listo! ${placedCount} tareas organizadas por prioridad.`);
+    }
+  }
+
+  loadSampleData(): void {
+    const sample: TaskItem[] = [
+      {
+        id: crypto.randomUUID(),
+        title: 'Arquitectura del motor de prioridad',
+        category: 'deep',
+        durationMinutes: 90,
+        priority: 3,
+        energy: 'high',
+        completed: false,
+        scheduledStartHour: 9,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Daily con equipo de producto',
+        category: 'meeting',
+        durationMinutes: 30,
+        priority: 2,
+        energy: 'medium',
+        completed: true,
+        scheduledStartHour: 11,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Paseo sin pantallas + agua',
+        category: 'habit',
+        durationMinutes: 30,
+        priority: 2,
+        energy: 'low',
+        completed: false,
+        scheduledStartHour: 13.5,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Revisar PRs y responder correos',
+        category: 'admin',
+        durationMinutes: 45,
+        priority: 2,
+        energy: 'low',
+        completed: false,
+        scheduledStartHour: null,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Diseñar micro-interacciones Drag & Drop',
+        category: 'deep',
+        durationMinutes: 60,
+        priority: 3,
+        energy: 'high',
+        completed: false,
+        scheduledStartHour: null,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Preparar demo para portfolio',
+        category: 'deep',
+        durationMinutes: 60,
+        priority: 3,
+        energy: 'medium',
+        completed: false,
+        scheduledStartHour: null,
+      },
+      {
+        id: crypto.randomUUID(),
+        title: 'Lectura técnica (20 min)',
+        category: 'habit',
+        durationMinutes: 30,
+        priority: 1,
+        energy: 'low',
+        completed: false,
+        scheduledStartHour: null,
+      },
+    ];
+
+    this.tasks.set(sample);
+    this.showStatus('Datos de ejemplo cargados.');
+  }
+
+  clearAll(): void {
+    this.tasks.set([]);
+    this.showStatus('Agenda limpiada.');
+  }
+
+  private findFreeSlot(
+    occupied: Array<{ start: number; end: number }>,
+    durationHours: number
+  ): number | null {
+    const step = SLOT_STEP_MINUTES / 60;
+    for (
+      let cursor = TIMELINE_START_HOUR;
+      cursor + durationHours <= TIMELINE_END_HOUR;
+      cursor += step
+    ) {
+      const candidateEnd = cursor + durationHours;
+      const overlaps = occupied.some(
+        (block) => cursor < block.end && candidateEnd > block.start
+      );
+      if (!overlaps) {
+        return cursor;
+      }
+    }
+    return null;
+  }
+
+  private showStatus(msg: string): void {
+    this.statusMessage.set(msg);
+    setTimeout(() => {
+      if (this.statusMessage() === msg) {
+        this.statusMessage.set(null);
+      }
+    }, 4000);
+  }
+}

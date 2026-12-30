@@ -1,0 +1,286 @@
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">R</div>
+      <div>
+        <h1>Rumbo</h1>
+        <p class="subtitle">Time-Blocking &amp; Prioridad Visual</p>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <div
+        class="capacity-pill"
+        [class.overloaded]="planner.dayCapacity().isOverloaded"
+        title="Carga horaria planificada hoy"
+      >
+        <span class="capacity-dot"></span>
+        <span>{{ formattedCapacity() }}</span>
+        @if (planner.dayCapacity().isOverloaded) {
+          <span class="overload-tag">Sobrecarga</span>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="btn btn-primary"
+        (click)="planner.organizeMyDay()"
+      >
+        Organizar mi día
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-ghost"
+        (click)="planner.loadSampleData()"
+      >
+        Cargar ejemplo
+      </button>
+
+      <button
+        type="button"
+        class="btn btn-icon"
+        (click)="planner.toggleTheme()"
+        [attr.aria-label]="
+          planner.theme() === 'dark' ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+        "
+        title="Cambiar tema"
+      >
+        @if (planner.theme() === 'dark') {
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+          </svg>
+        } @else {
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+        }
+      </button>
+    </div>
+  </header>
+
+  @if (planner.statusMessage(); as msg) {
+    <div class="status-banner" role="status" aria-live="polite">
+      {{ msg }}
+    </div>
+  }
+
+  <main class="workspace">
+    <!-- ZONA IZQUIERDA: BUZÓN RÁPIDO -->
+    <section class="panel inbox-panel" aria-label="Buzón de tareas">
+      <div class="panel-header">
+        <div>
+          <h2>Buzón rápido</h2>
+          <p class="panel-hint">Suelta ideas sin fecha y arrástralas al calendario</p>
+        </div>
+        <span class="count-badge">{{ planner.inboxTasks().length }}</span>
+      </div>
+
+      <form class="quick-add" (ngSubmit)="submitTask()">
+        <input
+          type="text"
+          class="input-title"
+          placeholder="Nueva tarea o hábito..."
+          [ngModel]="newTitle()"
+          (ngModelChange)="newTitle.set($event)"
+          name="title"
+          maxlength="120"
+          required
+        />
+
+        <div class="quick-add-meta">
+          <select
+            [ngModel]="newCategory()"
+            (ngModelChange)="newCategory.set($event)"
+            name="category"
+            aria-label="Categoría"
+          >
+            @for (cat of categories; track cat.id) {
+              <option [value]="cat.id">{{ cat.label }}</option>
+            }
+          </select>
+
+          <select
+            [ngModel]="newDuration()"
+            (ngModelChange)="newDuration.set(+$event)"
+            name="duration"
+            aria-label="Duración"
+          >
+            <option [value]="15">15 min</option>
+            <option [value]="30">30 min</option>
+            <option [value]="45">45 min</option>
+            <option [value]="60">1 h</option>
+            <option [value]="90">1.5 h</option>
+            <option [value]="120">2 h</option>
+          </select>
+
+          <select
+            [ngModel]="newPriority()"
+            (ngModelChange)="setPriority($event)"
+            name="priority"
+            aria-label="Prioridad"
+          >
+            <option [value]="3">Prioridad Alta</option>
+            <option [value]="2">Prioridad Media</option>
+            <option [value]="1">Prioridad Baja</option>
+          </select>
+
+          <button type="submit" class="btn btn-add">Añadir</button>
+        </div>
+      </form>
+
+      <div
+        id="inbox-list"
+        class="inbox-list"
+        cdkDropList
+        [cdkDropListData]="planner.inboxTasks()"
+        [cdkDropListConnectedTo]="slotDropListIds()"
+        (cdkDropListDropped)="onDropToInbox($event)"
+      >
+        @for (task of planner.inboxTasks(); track task.id) {
+          <article
+            class="task-card"
+            [class]="'cat-' + task.category"
+            [class.completed]="task.completed"
+            cdkDrag
+            [cdkDragData]="task"
+          >
+            <div class="task-main">
+              <button
+                type="button"
+                class="check-btn"
+                (click)="planner.toggleComplete(task.id)"
+                [attr.aria-label]="'Marcar ' + task.title"
+              >
+                @if (task.completed) { ✓ }
+              </button>
+              <div class="task-content">
+                <span class="task-title">{{ task.title }}</span>
+                <div class="task-tags">
+                  <span class="tag">{{ getCategoryLabel(task.category) }}</span>
+                  <span class="tag">{{ task.durationMinutes }}m</span>
+                  <span class="tag">P: {{ getPriorityLabel(task.priority) }}</span>
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="delete-btn"
+              (click)="planner.deleteTask(task.id)"
+              aria-label="Eliminar tarea"
+            >
+              ×
+            </button>
+          </article>
+        } @empty {
+          <div class="empty-state">
+            <p>Tu buzón está despejado.</p>
+            <span>Añade una tarea arriba o pulsa «Cargar ejemplo».</span>
+          </div>
+        }
+      </div>
+    </section>
+
+    <!-- ZONA DERECHA: LÍNEA DE TIEMPO VISUAL -->
+    <section class="panel timeline-panel" aria-label="Línea de tiempo diaria">
+      <div class="panel-header">
+        <div>
+          <h2>Línea de tiempo</h2>
+          <p class="panel-hint">Bloques de 30 min · Arrastra para encajar o mover</p>
+        </div>
+        @if (planner.scheduledTasks().length > 0) {
+          <button
+            type="button"
+            class="btn btn-text"
+            (click)="planner.clearAll()"
+          >
+            Limpiar todo
+          </button>
+        }
+      </div>
+
+      <div class="timeline-grid">
+        @for (slot of timeSlots; track slot.hour) {
+          <div
+            class="time-row"
+            [class.hour-start]="slot.isHourStart"
+          >
+            <div class="time-label">
+              @if (slot.isHourStart) {
+                <span>{{ slot.label }}</span>
+              }
+            </div>
+
+            <div
+              class="time-slot-dropzone"
+              [id]="getSlotId(slot.hour)"
+              cdkDropList
+              [cdkDropListData]="tasksStartingAt(slot.hour)"
+              [cdkDropListConnectedTo]="['inbox-list', ...slotDropListIds()]"
+              (cdkDropListDropped)="onDropToSlot($event, slot.hour)"
+            >
+              @for (task of tasksStartingAt(slot.hour); track task.id) {
+                <article
+                  class="scheduled-block"
+                  [class]="'cat-' + task.category"
+                  [class.completed]="task.completed"
+                  [style.minHeight.px]="(task.durationMinutes / 30) * 44 - 6"
+                  cdkDrag
+                  [cdkDragData]="task"
+                >
+                  <div class="block-header">
+                    <div class="block-title-row">
+                      <button
+                        type="button"
+                        class="check-btn"
+                        (click)="planner.toggleComplete(task.id)"
+                        [attr.aria-label]="'Completar ' + task.title"
+                      >
+                        @if (task.completed) { ✓ }
+                      </button>
+                      <span class="block-title">{{ task.title }}</span>
+                    </div>
+                    <button
+                      type="button"
+                      class="unschedule-btn"
+                      (click)="planner.unscheduleTask(task.id)"
+                      title="Devolver al buzón"
+                      aria-label="Devolver al buzón"
+                    >
+                      ↩
+                    </button>
+                  </div>
+                  <div class="block-meta">
+                    <span>{{ formatTimeRange(task.scheduledStartHour!, task.durationMinutes) }}</span>
+                    <span>· {{ task.durationMinutes }} min</span>
+                  </div>
+                </article>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  </main>
+</div>
