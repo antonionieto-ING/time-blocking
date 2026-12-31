@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import {
   DayCapacityStatus,
   EnergyLevel,
+  FocusPreference,
   PriorityLevel,
   RecurrenceRule,
   SLOT_STEP_MINUTES,
@@ -21,6 +22,7 @@ export class PlannerService {
   readonly tasks = signal<TaskItem[]>(this.storage.loadTasks());
   readonly theme = signal<'dark' | 'light'>(this.storage.loadTheme());
   readonly selectedDate = signal<string>(this.getTodayIso());
+  readonly focusPreference = signal<FocusPreference>('morning');
   readonly statusMessage = signal<string | null>(null);
 
   readonly inboxTasks = computed(() =>
@@ -186,6 +188,24 @@ export class PlannerService {
     );
   }
 
+  toggleLock(taskId: string): void {
+    this.tasks.update((list) =>
+      list.map((t) => (t.id === taskId ? { ...t, locked: !t.locked } : t))
+    );
+  }
+
+  toggleSelectForToday(taskId: string): void {
+    this.tasks.update((list) =>
+      list.map((t) =>
+        t.id === taskId ? { ...t, selectedForToday: !t.selectedForToday } : t
+      )
+    );
+  }
+
+  setFocusPreference(pref: FocusPreference): void {
+    this.focusPreference.set(pref);
+  }
+
   deleteTask(taskId: string): void {
     this.tasks.update((list) => list.filter((t) => t.id !== taskId));
   }
@@ -201,8 +221,9 @@ export class PlannerService {
 
   /**
    * Motor de prioridad visual:
-   * Ordena las tareas del buzón por puntuación (prioridad + energía + duración)
-   * y las encaja en los huecos libres del calendario.
+   * - Si hay tareas marcadas con "Para hoy" (selectedForToday), organiza solo esas; si no, todas las pendientes.
+   * - Ordena por puntuación (prioridad + energía + duración).
+   * - Coloca tareas de alta energía/prioridad en la franja preferida (Mañana 08-13 o Tarde 14-20) sin solapar bloques fijos.
    */
   organizeMyDay(): void {
     const pendingInbox = this.inboxTasks().filter((t) => !t.completed);
@@ -211,13 +232,16 @@ export class PlannerService {
       return;
     }
 
+    const selected = pendingInbox.filter((t) => t.selectedForToday);
+    const candidates = selected.length > 0 ? selected : pendingInbox;
+
     const energyWeight: Record<EnergyLevel, number> = {
       high: 3,
       medium: 2,
       low: 1,
     };
 
-    const scored = [...pendingInbox].sort((a, b) => {
+    const scored = [...candidates].sort((a, b) => {
       const scoreA = a.priority * 10 + energyWeight[a.energy] * 3 - a.durationMinutes / 60;
       const scoreB = b.priority * 10 + energyWeight[b.energy] * 3 - b.durationMinutes / 60;
       return scoreB - scoreA;
@@ -228,12 +252,25 @@ export class PlannerService {
       end: (t.scheduledStartHour ?? 0) + t.durationMinutes / 60,
     }));
 
+    const pref = this.focusPreference();
+    const prefStart = pref === 'morning' ? 8 : 14;
+    const prefEnd = pref === 'morning' ? 13 : 20;
+
     const updates = new Map<string, number>();
     let placedCount = 0;
 
     for (const task of scored) {
       const durationHours = task.durationMinutes / 60;
-      const slot = this.findFreeSlot(occupied, durationHours);
+      let slot = this.findFreeSlotInRange(
+        occupied,
+        durationHours,
+        prefStart,
+        prefEnd
+      );
+      if (slot === null) {
+        slot = this.findFreeSlotInRange(occupied, durationHours, 8, 22);
+      }
+
       if (slot !== null) {
         updates.set(task.id, slot);
         occupied.push({ start: slot, end: slot + durationHours });
@@ -247,19 +284,27 @@ export class PlannerService {
         list.map((t) => {
           const newStart = updates.get(t.id);
           return newStart !== undefined
-            ? { ...t, scheduledStartHour: newStart, scheduledDate: activeDate }
+            ? {
+                ...t,
+                scheduledStartHour: newStart,
+                scheduledDate: activeDate,
+                selectedForToday: false,
+              }
             : t;
         })
       );
     }
 
+    const prefLabel = pref === 'morning' ? 'Mañana (08–13h)' : 'Tarde (14–20h)';
     const unplaced = scored.length - placedCount;
     if (unplaced > 0) {
       this.showStatus(
-        `Organizadas ${placedCount} tareas. ${unplaced} no caben hoy (día completo).`
+        `${placedCount} organizadas priorizando ${prefLabel}. ${unplaced} no caben sin solapar.`
       );
     } else {
-      this.showStatus(`¡Listo! ${placedCount} tareas organizadas por prioridad.`);
+      this.showStatus(
+        `¡Listo! ${placedCount} tareas organizadas por prioridad (${prefLabel}).`
+      );
     }
   }
 
@@ -354,14 +399,18 @@ export class PlannerService {
     this.showStatus('Agenda limpiada.');
   }
 
-  private findFreeSlot(
+  private findFreeSlotInRange(
     occupied: Array<{ start: number; end: number }>,
-    durationHours: number
+    durationHours: number,
+    rangeStart: number,
+    rangeEnd: number
   ): number | null {
     const step = SLOT_STEP_MINUTES / 60;
+    const start = Math.max(TIMELINE_START_HOUR, rangeStart);
+    const end = Math.min(TIMELINE_END_HOUR, rangeEnd);
     for (
-      let cursor = TIMELINE_START_HOUR;
-      cursor + durationHours <= TIMELINE_END_HOUR;
+      let cursor = start;
+      cursor + durationHours <= end;
       cursor += step
     ) {
       const candidateEnd = cursor + durationHours;

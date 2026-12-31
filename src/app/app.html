@@ -50,13 +50,37 @@
         }
       </div>
 
-      <button
-        type="button"
-        class="btn btn-primary"
-        (click)="planner.organizeMyDay()"
-      >
-        Organizar mi día
-      </button>
+      <div class="organize-group">
+        <div class="focus-pref-toggle" role="group" aria-label="Franja preferida">
+          <button
+            type="button"
+            class="focus-pref-btn"
+            [class.active]="planner.focusPreference() === 'morning'"
+            (click)="planner.setFocusPreference('morning')"
+            title="Concentrar tareas de foco por la mañana (08:00–13:00)"
+          >
+            Mañana
+          </button>
+          <button
+            type="button"
+            class="focus-pref-btn"
+            [class.active]="planner.focusPreference() === 'afternoon'"
+            (click)="planner.setFocusPreference('afternoon')"
+            title="Concentrar tareas de foco por la tarde (14:00–20:00)"
+          >
+            Tarde
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          (click)="planner.organizeMyDay()"
+          title="Ordena por prioridad + energía + duración en tu franja preferida"
+        >
+          Organizar mi día
+        </button>
+      </div>
 
       <button
         type="button"
@@ -253,14 +277,26 @@
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              class="delete-btn"
-              (click)="planner.deleteTask(task.id)"
-              aria-label="Eliminar tarea"
-            >
-              ×
-            </button>
+            <div class="task-card-actions">
+              <button
+                type="button"
+                class="star-btn"
+                [class.active]="task.selectedForToday"
+                (click)="planner.toggleSelectForToday(task.id)"
+                title="Marcar para hacer hoy al organizar"
+                aria-label="Seleccionar para hoy"
+              >
+                {{ task.selectedForToday ? '★' : '☆' }}
+              </button>
+              <button
+                type="button"
+                class="delete-btn"
+                (click)="planner.deleteTask(task.id)"
+                aria-label="Eliminar tarea"
+              >
+                ×
+              </button>
+            </div>
           </article>
         } @empty {
           <div class="empty-state">
@@ -384,6 +420,7 @@
                 [style.width.%]="getBlockWidthPercent(task)"
                 cdkDrag
                 cdkDragLockAxis="y"
+                [cdkDragDisabled]="!!task.locked"
                 [cdkDragData]="task"
                 (cdkDragEnded)="onScheduledDragEnded($event, task)"
               >
@@ -416,6 +453,16 @@
                       <option [value]="120">2h</option>
                       <option [value]="180">3h</option>
                     </select>
+                    <button
+                      type="button"
+                      class="lock-btn"
+                      [class.locked]="task.locked"
+                      (click)="planner.toggleLock(task.id)"
+                      [title]="task.locked ? 'Desbloquear horario' : 'Fijar horario (inamovible)'"
+                      aria-label="Fijar o desbloquear horario"
+                    >
+                      {{ task.locked ? '🔒' : '🔓' }}
+                    </button>
                     <button
                       type="button"
                       class="unschedule-btn"

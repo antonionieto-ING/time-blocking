@@ -80,7 +80,10 @@ export class StorageService {
           /^\d{4}-\d{2}-\d{2}$/.test(t['scheduledDate']))) &&
       (t['recurrence'] === undefined ||
         t['recurrence'] === null ||
-        this.isValidRecurrence(t['recurrence']))
+        this.isValidRecurrence(t['recurrence'])) &&
+      (t['locked'] === undefined || typeof t['locked'] === 'boolean') &&
+      (t['selectedForToday'] === undefined ||
+        typeof t['selectedForToday'] === 'boolean')
     );
   }
 
