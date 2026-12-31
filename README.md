@@ -1,6 +1,6 @@
 # Rumbo — Agenda de Time-Blocking y Prioridad Visual
 
-**Demo en vivo:** [https://time-blocking-sigma.vercel.app](https://time-blocking-sigma.vercel.app)
+**Demo en vivo:** [https://diacero-planner.vercel.app](https://diacero-planner.vercel.app)
 
 **Rumbo** es una aplicación web de *time-blocking* construida con **Angular** y pensada para organizar el día sin fricción. Combina un buzón rápido de tareas con una línea de tiempo visual diaria y un motor de prioridad inteligente.
 
