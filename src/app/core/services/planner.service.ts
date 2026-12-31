@@ -19,17 +19,21 @@ export class PlannerService {
 
   readonly tasks = signal<TaskItem[]>(this.storage.loadTasks());
   readonly theme = signal<'dark' | 'light'>(this.storage.loadTheme());
+  readonly selectedDate = signal<string>(this.getTodayIso());
   readonly statusMessage = signal<string | null>(null);
 
   readonly inboxTasks = computed(() =>
     this.tasks().filter((t) => t.scheduledStartHour === null)
   );
 
-  readonly scheduledTasks = computed(() =>
-    this.tasks()
-      .filter((t) => t.scheduledStartHour !== null)
-      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0))
-  );
+  readonly scheduledTasks = computed(() => {
+    const activeDate = this.selectedDate();
+    return this.tasks()
+      .filter(
+        (t) => t.scheduledStartHour !== null && t.scheduledDate === activeDate
+      )
+      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0));
+  });
 
   readonly dayCapacity = computed<DayCapacityStatus>(() => {
     const availableMinutes = (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * 60;
@@ -67,6 +71,44 @@ export class PlannerService {
     this.theme.update((t) => (t === 'dark' ? 'light' : 'dark'));
   }
 
+  selectDate(isoDate: string): void {
+    this.selectedDate.set(isoDate);
+  }
+
+  prevDay(): void {
+    this.shiftSelectedDate(-1);
+  }
+
+  nextDay(): void {
+    this.shiftSelectedDate(1);
+  }
+
+  goToToday(): void {
+    this.selectedDate.set(this.getTodayIso());
+  }
+
+  prevWeek(): void {
+    this.shiftSelectedDate(-7);
+  }
+
+  nextWeek(): void {
+    this.shiftSelectedDate(7);
+  }
+
+  prevMonth(): void {
+    this.shiftSelectedMonth(-1);
+  }
+
+  nextMonth(): void {
+    this.shiftSelectedMonth(1);
+  }
+
+  countTasksForDate(isoDate: string): number {
+    return this.tasks().filter(
+      (t) => t.scheduledStartHour !== null && t.scheduledDate === isoDate
+    ).length;
+  }
+
   addTask(input: {
     title: string;
     category: TaskCategory;
@@ -86,6 +128,7 @@ export class PlannerService {
       energy: input.energy,
       completed: false,
       scheduledStartHour: null,
+      scheduledDate: null,
     };
 
     this.tasks.update((list) => [newTask, ...list]);
@@ -96,9 +139,12 @@ export class PlannerService {
       TIMELINE_START_HOUR,
       Math.min(TIMELINE_END_HOUR - 0.5, startHour)
     );
+    const activeDate = this.selectedDate();
     this.tasks.update((list) =>
       list.map((t) =>
-        t.id === taskId ? { ...t, scheduledStartHour: clampedHour } : t
+        t.id === taskId
+          ? { ...t, scheduledStartHour: clampedHour, scheduledDate: activeDate }
+          : t
       )
     );
   }
@@ -106,7 +152,9 @@ export class PlannerService {
   unscheduleTask(taskId: string): void {
     this.tasks.update((list) =>
       list.map((t) =>
-        t.id === taskId ? { ...t, scheduledStartHour: null } : t
+        t.id === taskId
+          ? { ...t, scheduledStartHour: null, scheduledDate: null }
+          : t
       )
     );
   }
@@ -173,10 +221,13 @@ export class PlannerService {
     }
 
     if (updates.size > 0) {
+      const activeDate = this.selectedDate();
       this.tasks.update((list) =>
         list.map((t) => {
           const newStart = updates.get(t.id);
-          return newStart !== undefined ? { ...t, scheduledStartHour: newStart } : t;
+          return newStart !== undefined
+            ? { ...t, scheduledStartHour: newStart, scheduledDate: activeDate }
+            : t;
         })
       );
     }
@@ -192,6 +243,7 @@ export class PlannerService {
   }
 
   loadSampleData(): void {
+    const today = this.selectedDate();
     const sample: TaskItem[] = [
       {
         id: crypto.randomUUID(),
@@ -202,6 +254,7 @@ export class PlannerService {
         energy: 'high',
         completed: false,
         scheduledStartHour: 9,
+        scheduledDate: today,
       },
       {
         id: crypto.randomUUID(),
@@ -212,6 +265,7 @@ export class PlannerService {
         energy: 'medium',
         completed: true,
         scheduledStartHour: 11,
+        scheduledDate: today,
       },
       {
         id: crypto.randomUUID(),
@@ -222,6 +276,7 @@ export class PlannerService {
         energy: 'low',
         completed: false,
         scheduledStartHour: 13.5,
+        scheduledDate: today,
       },
       {
         id: crypto.randomUUID(),
@@ -232,6 +287,7 @@ export class PlannerService {
         energy: 'low',
         completed: false,
         scheduledStartHour: null,
+        scheduledDate: null,
       },
       {
         id: crypto.randomUUID(),
@@ -242,6 +298,7 @@ export class PlannerService {
         energy: 'high',
         completed: false,
         scheduledStartHour: null,
+        scheduledDate: null,
       },
       {
         id: crypto.randomUUID(),
@@ -252,6 +309,7 @@ export class PlannerService {
         energy: 'medium',
         completed: false,
         scheduledStartHour: null,
+        scheduledDate: null,
       },
       {
         id: crypto.randomUUID(),
@@ -262,6 +320,7 @@ export class PlannerService {
         energy: 'low',
         completed: false,
         scheduledStartHour: null,
+        scheduledDate: null,
       },
     ];
 
@@ -302,5 +361,38 @@ export class PlannerService {
         this.statusMessage.set(null);
       }
     }, 4000);
+  }
+
+  private getTodayIso(): string {
+    return this.formatIsoDate(new Date());
+  }
+
+  private shiftSelectedDate(deltaDays: number): void {
+    const [y, m, d] = this.selectedDate().split('-').map(Number);
+    const date = new Date(y, m - 1, d + deltaDays);
+    this.selectedDate.set(this.formatIsoDate(date));
+  }
+
+  private shiftSelectedMonth(deltaMonths: number): void {
+    const [y, m, d] = this.selectedDate().split('-').map(Number);
+    const targetMonth = new Date(y, m - 1 + deltaMonths, 1);
+    const maxDay = new Date(
+      targetMonth.getFullYear(),
+      targetMonth.getMonth() + 1,
+      0
+    ).getDate();
+    const clampedDay = Math.min(d, maxDay);
+    this.selectedDate.set(
+      this.formatIsoDate(
+        new Date(targetMonth.getFullYear(), targetMonth.getMonth(), clampedDay)
+      )
+    );
+  }
+
+  private formatIsoDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 }

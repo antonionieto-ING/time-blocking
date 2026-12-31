@@ -20,6 +20,22 @@ interface TimeSlot {
   isHourStart: boolean;
 }
 
+interface WeekDayChip {
+  isoDate: string;
+  shortName: string;
+  dayNumber: number;
+  isToday: boolean;
+}
+
+interface MonthDayCell {
+  isoDate: string;
+  dayNumber: number;
+  inCurrentMonth: boolean;
+  isToday: boolean;
+}
+
+type ViewMode = 'day' | 'week' | 'month';
+
 const SLOT_HEIGHT_PX = 44; // 44px por cada 30 min = 88px por hora
 
 @Component({
@@ -33,6 +49,8 @@ export class App {
   readonly planner = inject(PlannerService);
   readonly categories = CATEGORIES;
   readonly slotHeightPx = SLOT_HEIGHT_PX;
+
+  viewMode = signal<ViewMode>('day');
 
   // Formulario de buzón rápido
   newTitle = signal('');
@@ -53,7 +71,60 @@ export class App {
     return `${hours}h / ${maxHours}h`;
   });
 
+  readonly isTodaySelected = computed(() => {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return this.planner.selectedDate() === todayIso;
+  });
+
+  readonly selectedDateLabel = computed(() => {
+    const selected = this.planner.selectedDate();
+    const [y, m, d] = selected.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diffDays = Math.round(
+      (date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
+    );
+    if (diffDays === 0) return 'Hoy';
+    if (diffDays === 1) return 'Mañana';
+    if (diffDays === -1) return 'Ayer';
+    return new Intl.DateTimeFormat('es-ES', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    }).format(date);
+  });
+
+  readonly weekDays = computed<WeekDayChip[]>(() => {
+    const [y, m, d] = this.planner.selectedDate().split('-').map(Number);
+    const current = new Date(y, m - 1, d);
+    const dayOfWeek = current.getDay(); // 0 = Dom, 1 = Lun
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const monday = new Date(y, m - 1, d + diffToMonday);
+
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const shortNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(
+        monday.getFullYear(),
+        monday.getMonth(),
+        monday.getDate() + i
+      );
+      const isoDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return {
+        isoDate,
+        shortName: shortNames[i],
+        dayNumber: date.getDate(),
+        isToday: isoDate === todayIso,
+      };
+    });
+  });
+
   readonly currentTimeTopPx = computed(() => {
+    if (!this.isTodaySelected()) return null;
     const now = new Date();
     const currentHour = now.getHours() + now.getMinutes() / 60;
     if (currentHour < TIMELINE_START_HOUR || currentHour >= TIMELINE_END_HOUR) {
@@ -61,6 +132,52 @@ export class App {
     }
     return (currentHour - TIMELINE_START_HOUR) * (SLOT_HEIGHT_PX * 2);
   });
+
+  readonly monthLabel = computed(() => {
+    const [y, m] = this.planner.selectedDate().split('-').map(Number);
+    return new Intl.DateTimeFormat('es-ES', {
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(y, m - 1, 1));
+  });
+
+  readonly monthDays = computed<MonthDayCell[]>(() => {
+    const [y, m] = this.planner.selectedDate().split('-').map(Number);
+    const firstOfMonth = new Date(y, m - 1, 1);
+    const startDayOfWeek = firstOfMonth.getDay(); // 0 = Dom, 1 = Lun
+    const offset = startDayOfWeek === 0 ? -6 : 1 - startDayOfWeek;
+    const gridStart = new Date(y, m - 1, 1 + offset);
+
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    return Array.from({ length: 42 }, (_, i) => {
+      const date = new Date(
+        gridStart.getFullYear(),
+        gridStart.getMonth(),
+        gridStart.getDate() + i
+      );
+      const isoDate = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      return {
+        isoDate,
+        dayNumber: date.getDate(),
+        inCurrentMonth: date.getMonth() === m - 1,
+        isToday: isoDate === todayIso,
+      };
+    });
+  });
+
+  tasksForDate(isoDate: string): TaskItem[] {
+    return this.planner
+      .tasks()
+      .filter((t) => t.scheduledStartHour !== null && t.scheduledDate === isoDate)
+      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0));
+  }
+
+  openDayFromOverview(isoDate: string): void {
+    this.planner.selectDate(isoDate);
+    this.viewMode.set('day');
+  }
 
   submitTask(): void {
     const title = this.newTitle().trim();

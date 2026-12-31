@@ -18,7 +18,14 @@ export class StorageService {
       if (!raw) return [];
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
-      return parsed.filter((item): item is TaskItem => this.isValidTask(item));
+      return parsed
+        .filter((item): item is TaskItem => this.isValidTask(item))
+        .map((item) => ({
+          ...item,
+          scheduledDate:
+            item.scheduledDate ??
+            (item.scheduledStartHour !== null ? this.getTodayIso() : null),
+        }));
     } catch {
       return [];
     }
@@ -66,7 +73,19 @@ export class StorageService {
       (t['scheduledStartHour'] === null ||
         (typeof t['scheduledStartHour'] === 'number' &&
           t['scheduledStartHour'] >= 0 &&
-          t['scheduledStartHour'] < 24))
+          t['scheduledStartHour'] < 24)) &&
+      (t['scheduledDate'] === undefined ||
+        t['scheduledDate'] === null ||
+        (typeof t['scheduledDate'] === 'string' &&
+          /^\d{4}-\d{2}-\d{2}$/.test(t['scheduledDate'])))
     );
+  }
+
+  private getTodayIso(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 }
