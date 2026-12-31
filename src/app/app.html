@@ -177,6 +177,43 @@
 
           <button type="submit" class="btn btn-add">Añadir</button>
         </div>
+
+        <div class="repeat-row">
+          <button
+            type="button"
+            class="repeat-toggle-btn"
+            [class.active]="repeatEnabled()"
+            (click)="repeatEnabled.set(!repeatEnabled())"
+          >
+            ↻ {{ repeatEnabled() ? 'Repetición activa' : 'Repetir' }}
+          </button>
+
+          @if (repeatEnabled()) {
+            <div class="repeat-options">
+              <div class="repeat-days">
+                @for (opt of repeatDayOptions; track opt.day) {
+                  <button
+                    type="button"
+                    class="repeat-day-btn"
+                    [class.active]="repeatDays().includes(opt.day)"
+                    (click)="toggleRepeatDay(opt.day)"
+                  >
+                    {{ opt.label }}
+                  </button>
+                }
+              </div>
+              <label class="repeat-end-label">
+                <span>Hasta:</span>
+                <input
+                  type="date"
+                  [ngModel]="repeatEndDate()"
+                  (ngModelChange)="repeatEndDate.set($event)"
+                  name="repeatEndDate"
+                />
+              </label>
+            </div>
+          }
+        </div>
       </form>
 
       <div
@@ -210,6 +247,9 @@
                   <span class="tag">{{ getCategoryLabel(task.category) }}</span>
                   <span class="tag">{{ task.durationMinutes }}m</span>
                   <span class="tag">P: {{ getPriorityLabel(task.priority) }}</span>
+                  @if (task.recurrence?.daysOfWeek?.length) {
+                    <span class="tag" title="Tarea repetitiva">↻</span>
+                  }
                 </div>
               </div>
             </div>
@@ -399,6 +439,9 @@
                 <div class="block-meta">
                   <span>{{ formatTimeRange(task.scheduledStartHour!, task.durationMinutes) }}</span>
                   <span>· {{ task.durationMinutes }} min</span>
+                  @if (task.recurrence?.daysOfWeek?.length) {
+                    <span title="Tarea repetitiva">· ↻</span>
+                  }
                 </div>
               </article>
             }

@@ -58,6 +58,19 @@ export class App {
   newDuration = signal(60);
   newPriority = signal<PriorityLevel>(2);
   newEnergy = signal<EnergyLevel>('medium');
+  repeatEnabled = signal(false);
+  repeatDays = signal<number[]>([]);
+  repeatEndDate = signal<string>('');
+
+  readonly repeatDayOptions = [
+    { day: 1, label: 'L' },
+    { day: 2, label: 'M' },
+    { day: 3, label: 'X' },
+    { day: 4, label: 'J' },
+    { day: 5, label: 'V' },
+    { day: 6, label: 'S' },
+    { day: 0, label: 'D' },
+  ];
 
   readonly timeSlots: TimeSlot[] = this.buildTimeSlots();
   readonly slotDropListIds = computed(() =>
@@ -168,10 +181,7 @@ export class App {
   });
 
   tasksForDate(isoDate: string): TaskItem[] {
-    return this.planner
-      .tasks()
-      .filter((t) => t.scheduledStartHour !== null && t.scheduledDate === isoDate)
-      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0));
+    return this.planner.getTasksForDate(isoDate);
   }
 
   openDayFromOverview(isoDate: string): void {
@@ -183,14 +193,32 @@ export class App {
     const title = this.newTitle().trim();
     if (!title) return;
 
+    const recurrence =
+      this.repeatEnabled() && this.repeatDays().length > 0
+        ? {
+            daysOfWeek: [...this.repeatDays()],
+            endDate: this.repeatEndDate() || null,
+          }
+        : null;
+
     this.planner.addTask({
       title,
       category: this.newCategory(),
       durationMinutes: this.newDuration(),
       priority: this.newPriority(),
       energy: this.newEnergy(),
+      recurrence,
     });
     this.newTitle.set('');
+    this.repeatEnabled.set(false);
+    this.repeatDays.set([]);
+    this.repeatEndDate.set('');
+  }
+
+  toggleRepeatDay(day: number): void {
+    this.repeatDays.update((days) =>
+      days.includes(day) ? days.filter((d) => d !== day) : [...days, day]
+    );
   }
 
   onDropToSlot(event: CdkDragDrop<unknown>, targetHour: number): void {

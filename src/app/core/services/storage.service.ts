@@ -77,8 +77,25 @@ export class StorageService {
       (t['scheduledDate'] === undefined ||
         t['scheduledDate'] === null ||
         (typeof t['scheduledDate'] === 'string' &&
-          /^\d{4}-\d{2}-\d{2}$/.test(t['scheduledDate'])))
+          /^\d{4}-\d{2}-\d{2}$/.test(t['scheduledDate']))) &&
+      (t['recurrence'] === undefined ||
+        t['recurrence'] === null ||
+        this.isValidRecurrence(t['recurrence']))
     );
+  }
+
+  private isValidRecurrence(rec: unknown): boolean {
+    if (typeof rec !== 'object' || rec === null) return false;
+    const r = rec as Record<string, unknown>;
+    const validDays =
+      Array.isArray(r['daysOfWeek']) &&
+      r['daysOfWeek'].every(
+        (d) => typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6
+      );
+    const validEnd =
+      r['endDate'] === null ||
+      (typeof r['endDate'] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r['endDate']));
+    return validDays && validEnd;
   }
 
   private getTodayIso(): string {
