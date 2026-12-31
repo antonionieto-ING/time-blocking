@@ -15,6 +15,8 @@ export interface TaskItem {
   completed: boolean;
   /** Hora de inicio en formato decimal (ej: 9.5 = 09:30). Null si está en el buzón. */
   scheduledStartHour: number | null;
+  /** Fecha planificada en formato YYYY-MM-DD. Null si está en el buzón. */
+  scheduledDate: string | null;
 }
 
 export interface DayCapacityStatus {

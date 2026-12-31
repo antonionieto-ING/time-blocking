@@ -9,6 +9,35 @@
     </div>
 
     <div class="topbar-actions">
+      <div class="date-nav" role="group" aria-label="Navegación de fecha">
+        <button
+          type="button"
+          class="btn btn-icon"
+          (click)="planner.prevDay()"
+          aria-label="Día anterior"
+          title="Día anterior"
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          class="btn btn-ghost date-label-btn"
+          (click)="planner.goToToday()"
+          title="Ir a hoy"
+        >
+          {{ selectedDateLabel() }}
+        </button>
+        <button
+          type="button"
+          class="btn btn-icon"
+          (click)="planner.nextDay()"
+          aria-label="Día siguiente"
+          title="Día siguiente"
+        >
+          ›
+        </button>
+      </div>
+
       <div
         class="capacity-pill"
         [class.overloaded]="planner.dayCapacity().isOverloaded"
@@ -209,18 +238,70 @@
           <h2>Línea de tiempo</h2>
           <p class="panel-hint">Bloques de 30 min · Arrastra para encajar o mover</p>
         </div>
-        @if (planner.scheduledTasks().length > 0) {
-          <button
-            type="button"
-            class="btn btn-text"
-            (click)="planner.clearAll()"
-          >
-            Limpiar todo
-          </button>
-        }
+        <div class="panel-header-actions">
+          <div class="view-switcher" role="tablist" aria-label="Modo de vista">
+            <button
+              type="button"
+              class="view-btn"
+              [class.active]="viewMode() === 'day'"
+              (click)="viewMode.set('day')"
+            >
+              Día
+            </button>
+            <button
+              type="button"
+              class="view-btn"
+              [class.active]="viewMode() === 'week'"
+              (click)="viewMode.set('week')"
+            >
+              Semana
+            </button>
+            <button
+              type="button"
+              class="view-btn"
+              [class.active]="viewMode() === 'month'"
+              (click)="viewMode.set('month')"
+            >
+              Mes
+            </button>
+          </div>
+
+          @if (planner.scheduledTasks().length > 0 && viewMode() === 'day') {
+            <button
+              type="button"
+              class="btn btn-text"
+              (click)="planner.clearAll()"
+            >
+              Limpiar todo
+            </button>
+          }
+        </div>
       </div>
 
-      <div class="timeline-grid">
+      @if (viewMode() === 'day') {
+        <div class="week-strip" role="tablist" aria-label="Días de la semana">
+          @for (day of weekDays(); track day.isoDate) {
+            <button
+              type="button"
+              role="tab"
+              class="week-day-chip"
+              [class.active]="planner.selectedDate() === day.isoDate"
+              [class.today]="day.isToday"
+              [attr.aria-selected]="planner.selectedDate() === day.isoDate"
+              (click)="planner.selectDate(day.isoDate)"
+            >
+              <span class="week-day-name">{{ day.shortName }}</span>
+              <span class="week-day-num">{{ day.dayNumber }}</span>
+              @if (planner.countTasksForDate(day.isoDate) > 0) {
+                <span class="week-day-dot" aria-hidden="true"></span>
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @if (viewMode() === 'day') {
+        <div class="timeline-grid">
         <div class="timeline-canvas">
           @for (slot of timeSlots; track slot.hour) {
             <div
@@ -324,6 +405,104 @@
           </div>
         </div>
       </div>
+      } @else if (viewMode() === 'week') {
+        <div class="overview-nav">
+          <button
+            type="button"
+            class="btn btn-icon"
+            (click)="planner.prevWeek()"
+            aria-label="Semana anterior"
+            title="Semana anterior"
+          >
+            ‹
+          </button>
+          <span class="overview-nav-title">
+            Semana del {{ weekDays()[0].dayNumber }} al {{ weekDays()[6].dayNumber }}
+          </span>
+          <button
+            type="button"
+            class="btn btn-icon"
+            (click)="planner.nextWeek()"
+            aria-label="Semana siguiente"
+            title="Semana siguiente"
+          >
+            ›
+          </button>
+        </div>
+
+        <div class="week-overview">
+          @for (day of weekDays(); track day.isoDate) {
+            <div
+              class="week-col"
+              [class.active]="planner.selectedDate() === day.isoDate"
+              (click)="openDayFromOverview(day.isoDate)"
+            >
+              <div class="week-col-header">
+                <span class="week-col-name">{{ day.shortName }}</span>
+                <span class="week-col-num" [class.today]="day.isToday">{{ day.dayNumber }}</span>
+              </div>
+              <div class="week-col-tasks">
+                @for (task of tasksForDate(day.isoDate); track task.id) {
+                  <div class="week-mini-card" [class]="'cat-' + task.category">
+                    <span class="week-mini-time">
+                      {{ formatTimeRange(task.scheduledStartHour!, task.durationMinutes) }}
+                    </span>
+                    <span class="week-mini-title">{{ task.title }}</span>
+                  </div>
+                } @empty {
+                  <span class="week-empty">Sin bloques</span>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="month-overview">
+          <div class="overview-nav">
+            <button
+              type="button"
+              class="btn btn-icon"
+              (click)="planner.prevMonth()"
+              aria-label="Mes anterior"
+              title="Mes anterior"
+            >
+              ‹
+            </button>
+            <span class="overview-nav-title month-header-label">{{ monthLabel() }}</span>
+            <button
+              type="button"
+              class="btn btn-icon"
+              (click)="planner.nextMonth()"
+              aria-label="Mes siguiente"
+              title="Mes siguiente"
+            >
+              ›
+            </button>
+          </div>
+          <div class="month-weekdays">
+            <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+          </div>
+          <div class="month-grid">
+            @for (cell of monthDays(); track cell.isoDate) {
+              <button
+                type="button"
+                class="month-cell"
+                [class.outside]="!cell.inCurrentMonth"
+                [class.today]="cell.isToday"
+                [class.selected]="planner.selectedDate() === cell.isoDate"
+                (click)="openDayFromOverview(cell.isoDate)"
+              >
+                <span class="month-cell-num">{{ cell.dayNumber }}</span>
+                @if (planner.countTasksForDate(cell.isoDate); as count) {
+                  @if (count > 0) {
+                    <span class="month-cell-badge">{{ count }}</span>
+                  }
+                }
+              </button>
+            }
+          </div>
+        </div>
+      }
     </section>
   </main>
 </div>
