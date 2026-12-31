@@ -221,46 +221,80 @@
       </div>
 
       <div class="timeline-grid">
-        @for (slot of timeSlots; track slot.hour) {
-          <div
-            class="time-row"
-            [class.hour-start]="slot.isHourStart"
-          >
-            <div class="time-label">
-              @if (slot.isHourStart) {
-                <span>{{ slot.label }}</span>
-              }
-            </div>
-
+        <div class="timeline-canvas">
+          @for (slot of timeSlots; track slot.hour) {
             <div
-              class="time-slot-dropzone"
-              [id]="getSlotId(slot.hour)"
-              cdkDropList
-              [cdkDropListData]="tasksStartingAt(slot.hour)"
-              [cdkDropListConnectedTo]="['inbox-list', ...slotDropListIds()]"
-              (cdkDropListDropped)="onDropToSlot($event, slot.hour)"
+              class="time-row"
+              [class.hour-start]="slot.isHourStart"
+              [style.height.px]="slotHeightPx"
             >
-              @for (task of tasksStartingAt(slot.hour); track task.id) {
-                <article
-                  class="scheduled-block"
-                  [class]="'cat-' + task.category"
-                  [class.completed]="task.completed"
-                  [style.minHeight.px]="(task.durationMinutes / 30) * 44 - 6"
-                  cdkDrag
-                  [cdkDragData]="task"
-                >
-                  <div class="block-header">
-                    <div class="block-title-row">
-                      <button
-                        type="button"
-                        class="check-btn"
-                        (click)="planner.toggleComplete(task.id)"
-                        [attr.aria-label]="'Completar ' + task.title"
-                      >
-                        @if (task.completed) { ✓ }
-                      </button>
-                      <span class="block-title">{{ task.title }}</span>
-                    </div>
+              <div class="time-label">
+                @if (slot.isHourStart) {
+                  <span>{{ slot.label }}</span>
+                }
+              </div>
+
+              <div
+                class="time-slot-dropzone"
+                [id]="getSlotId(slot.hour)"
+                cdkDropList
+                [cdkDropListConnectedTo]="['inbox-list', ...slotDropListIds()]"
+                (cdkDropListDropped)="onDropToSlot($event, slot.hour)"
+              ></div>
+            </div>
+          }
+
+          @if (currentTimeTopPx(); as nowTop) {
+            <div class="current-time-line" [style.top.px]="nowTop" aria-hidden="true">
+              <span class="current-time-dot"></span>
+            </div>
+          }
+
+          <div class="scheduled-blocks-layer">
+            @for (task of planner.scheduledTasks(); track task.id) {
+              <article
+                class="scheduled-block"
+                [class]="'cat-' + task.category"
+                [class.completed]="task.completed"
+                [class.compact]="task.durationMinutes <= 30"
+                [style.top.px]="getBlockTopPx(task.scheduledStartHour!)"
+                [style.height.px]="getBlockHeightPx(task.durationMinutes)"
+                [style.left.%]="getBlockLeftPercent(task)"
+                [style.width.%]="getBlockWidthPercent(task)"
+                cdkDrag
+                cdkDragLockAxis="y"
+                [cdkDragData]="task"
+                (cdkDragEnded)="onScheduledDragEnded($event, task)"
+              >
+                <div class="block-header">
+                  <div class="block-title-row">
+                    <button
+                      type="button"
+                      class="check-btn"
+                      (click)="planner.toggleComplete(task.id)"
+                      [attr.aria-label]="'Completar ' + task.title"
+                    >
+                      @if (task.completed) { ✓ }
+                    </button>
+                    <span class="block-title">{{ task.title }}</span>
+                  </div>
+
+                  <div class="block-actions">
+                    <select
+                      class="block-duration-select"
+                      [ngModel]="task.durationMinutes"
+                      (ngModelChange)="planner.updateTaskDuration(task.id, +$event)"
+                      aria-label="Cambiar duración"
+                      title="Cambiar duración"
+                    >
+                      <option [value]="15">15m</option>
+                      <option [value]="30">30m</option>
+                      <option [value]="45">45m</option>
+                      <option [value]="60">1h</option>
+                      <option [value]="90">1.5h</option>
+                      <option [value]="120">2h</option>
+                      <option [value]="180">3h</option>
+                    </select>
                     <button
                       type="button"
                       class="unschedule-btn"
@@ -270,16 +304,25 @@
                     >
                       ↩
                     </button>
+                    <button
+                      type="button"
+                      class="delete-btn"
+                      (click)="planner.deleteTask(task.id)"
+                      title="Eliminar tarea"
+                      aria-label="Eliminar tarea"
+                    >
+                      ×
+                    </button>
                   </div>
-                  <div class="block-meta">
-                    <span>{{ formatTimeRange(task.scheduledStartHour!, task.durationMinutes) }}</span>
-                    <span>· {{ task.durationMinutes }} min</span>
-                  </div>
-                </article>
-              }
-            </div>
+                </div>
+                <div class="block-meta">
+                  <span>{{ formatTimeRange(task.scheduledStartHour!, task.durationMinutes) }}</span>
+                  <span>· {{ task.durationMinutes }} min</span>
+                </div>
+              </article>
+            }
           </div>
-        }
+        </div>
       </div>
     </section>
   </main>

@@ -121,6 +121,15 @@ export class PlannerService {
     this.tasks.update((list) => list.filter((t) => t.id !== taskId));
   }
 
+  updateTaskDuration(taskId: string, durationMinutes: number): void {
+    const clamped = Math.max(15, Math.min(480, durationMinutes));
+    this.tasks.update((list) =>
+      list.map((t) =>
+        t.id === taskId ? { ...t, durationMinutes: clamped } : t
+      )
+    );
+  }
+
   /**
    * Motor de prioridad visual:
    * Ordena las tareas del buzón por puntuación (prioridad + energía + duración)
