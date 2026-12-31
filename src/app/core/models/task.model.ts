@@ -30,12 +30,12 @@ export interface CategoryMeta {
 }
 
 export const CATEGORIES: CategoryMeta[] = [
-  { id: 'deep', label: 'Foco' },
-  { id: 'meeting', label: 'Reunión' },
-  { id: 'habit', label: 'Hábito' },
-  { id: 'admin', label: 'Gestión' },
+  { id: 'deep', label: 'Azul' },
+  { id: 'meeting', label: 'Rosa' },
+  { id: 'habit', label: 'Verde' },
+  { id: 'admin', label: 'Ámbar' },
 ];
 
-export const TIMELINE_START_HOUR = 8;
-export const TIMELINE_END_HOUR = 20;
+export const TIMELINE_START_HOUR = 0;
+export const TIMELINE_END_HOUR = 24;
 export const SLOT_STEP_MINUTES = 30;
