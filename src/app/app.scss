@@ -568,9 +568,22 @@
     gap: 0.25rem;
   }
 
+  .scheduled-block {
+    padding: 0.2rem 0.4rem;
+  }
+
   .block-title {
-    font-size: 0.76rem;
+    font-size: 0.7rem;
+    line-height: 1.1;
+    white-space: normal;
+    overflow: visible;
+  }
+
+  .block-meta {
+    font-size: 0.64rem;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .block-duration-select,
