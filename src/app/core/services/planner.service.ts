@@ -3,6 +3,7 @@ import {
   DayCapacityStatus,
   EnergyLevel,
   PriorityLevel,
+  RecurrenceRule,
   SLOT_STEP_MINUTES,
   TIMELINE_END_HOUR,
   TIMELINE_START_HOUR,
@@ -26,14 +27,9 @@ export class PlannerService {
     this.tasks().filter((t) => t.scheduledStartHour === null)
   );
 
-  readonly scheduledTasks = computed(() => {
-    const activeDate = this.selectedDate();
-    return this.tasks()
-      .filter(
-        (t) => t.scheduledStartHour !== null && t.scheduledDate === activeDate
-      )
-      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0));
-  });
+  readonly scheduledTasks = computed(() =>
+    this.getTasksForDate(this.selectedDate())
+  );
 
   readonly dayCapacity = computed<DayCapacityStatus>(() => {
     const availableMinutes = (TIMELINE_END_HOUR - TIMELINE_START_HOUR) * 60;
@@ -104,9 +100,20 @@ export class PlannerService {
   }
 
   countTasksForDate(isoDate: string): number {
-    return this.tasks().filter(
-      (t) => t.scheduledStartHour !== null && t.scheduledDate === isoDate
-    ).length;
+    return this.getTasksForDate(isoDate).length;
+  }
+
+  getTasksForDate(isoDate: string): TaskItem[] {
+    return this.tasks()
+      .filter((t) => this.occursOnDate(t, isoDate))
+      .map((t) => {
+        if (t.recurrence && t.recurrence.daysOfWeek.length > 0) {
+          const isDone = t.completedDates?.includes(isoDate) ?? false;
+          return { ...t, completed: isDone };
+        }
+        return t;
+      })
+      .sort((a, b) => (a.scheduledStartHour ?? 0) - (b.scheduledStartHour ?? 0));
   }
 
   addTask(input: {
@@ -115,6 +122,7 @@ export class PlannerService {
     durationMinutes: number;
     priority: PriorityLevel;
     energy: EnergyLevel;
+    recurrence?: RecurrenceRule | null;
   }): void {
     const cleanTitle = input.title.trim().slice(0, 120);
     if (!cleanTitle) return;
@@ -129,6 +137,8 @@ export class PlannerService {
       completed: false,
       scheduledStartHour: null,
       scheduledDate: null,
+      recurrence: input.recurrence ?? null,
+      completedDates: [],
     };
 
     this.tasks.update((list) => [newTask, ...list]);
@@ -159,9 +169,20 @@ export class PlannerService {
     );
   }
 
-  toggleComplete(taskId: string): void {
+  toggleComplete(taskId: string, isoDate: string = this.selectedDate()): void {
     this.tasks.update((list) =>
-      list.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
+      list.map((t) => {
+        if (t.id !== taskId) return t;
+        if (t.recurrence && t.recurrence.daysOfWeek.length > 0 && t.scheduledStartHour !== null) {
+          const current = t.completedDates ?? [];
+          const exists = current.includes(isoDate);
+          const next = exists
+            ? current.filter((d) => d !== isoDate)
+            : [...current, isoDate];
+          return { ...t, completedDates: next };
+        }
+        return { ...t, completed: !t.completed };
+      })
     );
   }
 
@@ -352,6 +373,20 @@ export class PlannerService {
       }
     }
     return null;
+  }
+
+  private occursOnDate(task: TaskItem, isoDate: string): boolean {
+    if (task.scheduledStartHour === null || !task.scheduledDate) return false;
+    if (task.scheduledDate === isoDate) return true;
+
+    const rec = task.recurrence;
+    if (!rec || rec.daysOfWeek.length === 0) return false;
+    if (isoDate < task.scheduledDate) return false;
+    if (rec.endDate && isoDate > rec.endDate) return false;
+
+    const [y, m, d] = isoDate.split('-').map(Number);
+    const dayOfWeek = new Date(y, m - 1, d).getDay();
+    return rec.daysOfWeek.includes(dayOfWeek);
   }
 
   private showStatus(msg: string): void {

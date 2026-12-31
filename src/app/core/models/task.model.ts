@@ -4,6 +4,13 @@ export type EnergyLevel = 'high' | 'medium' | 'low';
 
 export type PriorityLevel = 1 | 2 | 3;
 
+export interface RecurrenceRule {
+  /** Días de la semana (0 = Dom, 1 = Lun ... 6 = Sáb) */
+  daysOfWeek: number[];
+  /** Fecha fin opcional en formato YYYY-MM-DD */
+  endDate: string | null;
+}
+
 export interface TaskItem {
   id: string;
   title: string;
@@ -17,6 +24,10 @@ export interface TaskItem {
   scheduledStartHour: number | null;
   /** Fecha planificada en formato YYYY-MM-DD. Null si está en el buzón. */
   scheduledDate: string | null;
+  /** Regla de repetición opcional */
+  recurrence?: RecurrenceRule | null;
+  /** Fechas (YYYY-MM-DD) en las que se completó una tarea repetitiva */
+  completedDates?: string[];
 }
 
 export interface DayCapacityStatus {
