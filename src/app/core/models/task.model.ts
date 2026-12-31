@@ -4,6 +4,8 @@ export type EnergyLevel = 'high' | 'medium' | 'low';
 
 export type PriorityLevel = 1 | 2 | 3;
 
+export type FocusPreference = 'morning' | 'afternoon';
+
 export interface RecurrenceRule {
   /** Días de la semana (0 = Dom, 1 = Lun ... 6 = Sáb) */
   daysOfWeek: number[];
@@ -28,6 +30,10 @@ export interface TaskItem {
   recurrence?: RecurrenceRule | null;
   /** Fechas (YYYY-MM-DD) en las que se completó una tarea repetitiva */
   completedDates?: string[];
+  /** Si es true, el bloque es fijo (ej. clase/reunión) y no se puede mover */
+  locked?: boolean;
+  /** Si es true, la tarea del buzón está seleccionada para hacerse hoy */
+  selectedForToday?: boolean;
 }
 
 export interface DayCapacityStatus {

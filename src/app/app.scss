@@ -56,6 +56,67 @@
   flex-wrap: wrap;
 }
 
+.organize-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.focus-pref-toggle {
+  display: inline-flex;
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+  gap: 2px;
+}
+
+.focus-pref-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 0.3rem 0.55rem;
+  border-radius: 4px;
+  cursor: pointer;
+
+  &.active {
+    background: var(--bg-surface);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-sm);
+  }
+}
+
+.task-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.star-btn,
+.lock-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  opacity: 0.55;
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 0.1rem 0.2rem;
+
+  &:hover,
+  &.active,
+  &.locked {
+    opacity: 1;
+  }
+
+  &.active {
+    color: var(--accent-warning);
+  }
+}
+
 .date-nav {
   display: inline-flex;
   align-items: center;
