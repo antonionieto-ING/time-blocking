@@ -276,6 +276,17 @@
   }
 }
 
+.reminder-banner {
+  background: var(--accent-warning);
+  color: #111827;
+  padding: 0.55rem 1.5rem;
+  font-size: 0.84rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .status-banner {
   background: var(--accent-primary-soft);
   color: var(--text-primary);
@@ -389,6 +400,22 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.quick-extra-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.reminder-select {
+  padding: 0.25rem 0.45rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
 }
 
 .repeat-toggle-btn {

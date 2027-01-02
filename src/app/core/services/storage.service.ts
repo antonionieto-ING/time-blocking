@@ -83,7 +83,12 @@ export class StorageService {
         this.isValidRecurrence(t['recurrence'])) &&
       (t['locked'] === undefined || typeof t['locked'] === 'boolean') &&
       (t['selectedForToday'] === undefined ||
-        typeof t['selectedForToday'] === 'boolean')
+        typeof t['selectedForToday'] === 'boolean') &&
+      (t['reminderMinutesBefore'] === undefined ||
+        t['reminderMinutesBefore'] === null ||
+        (typeof t['reminderMinutesBefore'] === 'number' &&
+          t['reminderMinutesBefore'] >= 1 &&
+          t['reminderMinutesBefore'] <= 120))
     );
   }
 

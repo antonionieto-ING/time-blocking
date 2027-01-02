@@ -58,6 +58,7 @@ export class App {
   newDuration = signal(60);
   newPriority = signal<PriorityLevel>(2);
   newEnergy = signal<EnergyLevel>('medium');
+  newReminder = signal<number | null>(null);
   repeatEnabled = signal(false);
   repeatDays = signal<number[]>([]);
   repeatEndDate = signal<string>('');
@@ -208,8 +209,10 @@ export class App {
       priority: this.newPriority(),
       energy: this.newEnergy(),
       recurrence,
+      reminderMinutesBefore: this.newReminder(),
     });
     this.newTitle.set('');
+    this.newReminder.set(null);
     this.repeatEnabled.set(false);
     this.repeatDays.set([]);
     this.repeatEndDate.set('');
