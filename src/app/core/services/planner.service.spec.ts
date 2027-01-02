@@ -104,5 +104,38 @@ describe('PlannerService', () => {
     expect(service.getTasksForDate('2027-01-04').length).toBe(1); // Lunes
     expect(service.getTasksForDate('2027-01-05').length).toBe(0); // Martes
     expect(service.getTasksForDate('2027-01-06').length).toBe(1); // Miércoles
+
+    service.toggleComplete(id, '2027-01-04');
+    expect(service.getTasksForDate('2027-01-04')[0].completed).toBe(true);
+    expect(service.getTasksForDate('2027-01-06')[0].completed).toBe(false);
+  });
+
+  it('should respect locked blocks when organizing the day', () => {
+    service.setFocusPreference('morning');
+    service.addTask({
+      title: 'Clase fija',
+      category: 'meeting',
+      durationMinutes: 60,
+      priority: 3,
+      energy: 'medium',
+    });
+    const fixedId = service.inboxTasks()[0].id;
+    service.scheduleTask(fixedId, 8);
+    service.toggleLock(fixedId);
+
+    service.addTask({
+      title: 'Nueva tarea',
+      category: 'deep',
+      durationMinutes: 60,
+      priority: 3,
+      energy: 'high',
+    });
+
+    service.organizeMyDay();
+
+    const scheduled = service.scheduledTasks();
+    expect(scheduled.length).toBe(2);
+    expect(scheduled[0].scheduledStartHour).toBe(8);
+    expect(scheduled[1].scheduledStartHour).toBe(9);
   });
 });
