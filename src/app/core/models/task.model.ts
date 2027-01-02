@@ -34,6 +34,8 @@ export interface TaskItem {
   locked?: boolean;
   /** Si es true, la tarea del buzón está seleccionada para hacerse hoy */
   selectedForToday?: boolean;
+  /** Minutos de antelación para el recordatorio (ej: 5, 10, 15, 30) */
+  reminderMinutesBefore?: number | null;
 }
 
 export interface DayCapacityStatus {

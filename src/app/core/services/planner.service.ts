@@ -12,12 +12,14 @@ import {
   TaskItem,
 } from '../models/task.model';
 import { StorageService } from './storage.service';
+import { ReminderService } from './reminder.service';
 
 @Injectable({
   providedIn: 'root',
 })
 export class PlannerService {
   private readonly storage = inject(StorageService);
+  readonly reminder = inject(ReminderService);
 
   readonly tasks = signal<TaskItem[]>(this.storage.loadTasks());
   readonly theme = signal<'dark' | 'light'>(this.storage.loadTheme());
@@ -54,7 +56,16 @@ export class PlannerService {
   constructor() {
     effect(() => {
       this.storage.saveTasks(this.tasks());
+      const todayIso = this.getTodayIso();
+      this.reminder.checkReminders(this.getTasksForDate(todayIso), todayIso);
     });
+
+    if (typeof window !== 'undefined') {
+      setInterval(() => {
+        const todayIso = this.getTodayIso();
+        this.reminder.checkReminders(this.getTasksForDate(todayIso), todayIso);
+      }, 15_000);
+    }
 
     effect(() => {
       const currentTheme = this.theme();
@@ -125,9 +136,14 @@ export class PlannerService {
     priority: PriorityLevel;
     energy: EnergyLevel;
     recurrence?: RecurrenceRule | null;
+    reminderMinutesBefore?: number | null;
   }): void {
     const cleanTitle = input.title.trim().slice(0, 120);
     if (!cleanTitle) return;
+
+    if (input.reminderMinutesBefore) {
+      void this.reminder.requestPermission();
+    }
 
     const newTask: TaskItem = {
       id: crypto.randomUUID(),
@@ -141,6 +157,7 @@ export class PlannerService {
       scheduledDate: null,
       recurrence: input.recurrence ?? null,
       completedDates: [],
+      reminderMinutesBefore: input.reminderMinutesBefore ?? null,
     };
 
     this.tasks.update((list) => [newTask, ...list]);
@@ -215,6 +232,17 @@ export class PlannerService {
     this.tasks.update((list) =>
       list.map((t) =>
         t.id === taskId ? { ...t, durationMinutes: clamped } : t
+      )
+    );
+  }
+
+  updateTaskReminder(taskId: string, minutes: number | null): void {
+    if (minutes !== null) {
+      void this.reminder.requestPermission();
+    }
+    this.tasks.update((list) =>
+      list.map((t) =>
+        t.id === taskId ? { ...t, reminderMinutesBefore: minutes } : t
       )
     );
   }

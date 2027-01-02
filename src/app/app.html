@@ -133,6 +133,21 @@
     </div>
   </header>
 
+  @if (planner.reminder.activeAlert(); as alert) {
+    <div class="reminder-banner" role="alert" aria-live="assertive">
+      <span>
+        <strong>Recordatorio (en {{ alert.minutesBefore }} min):</strong> {{ alert.title }}
+      </span>
+      <button
+        type="button"
+        class="btn btn-text"
+        (click)="planner.reminder.dismissAlert()"
+      >
+        Entendido
+      </button>
+    </div>
+  }
+
   @if (planner.statusMessage(); as msg) {
     <div class="status-banner" role="status" aria-live="polite">
       {{ msg }}
@@ -203,14 +218,31 @@
         </div>
 
         <div class="repeat-row">
-          <button
-            type="button"
-            class="repeat-toggle-btn"
-            [class.active]="repeatEnabled()"
-            (click)="repeatEnabled.set(!repeatEnabled())"
-          >
-            ↻ {{ repeatEnabled() ? 'Repetición activa' : 'Repetir' }}
-          </button>
+          <div class="quick-extra-row">
+            <button
+              type="button"
+              class="repeat-toggle-btn"
+              [class.active]="repeatEnabled()"
+              (click)="repeatEnabled.set(!repeatEnabled())"
+            >
+              ↻ {{ repeatEnabled() ? 'Repetición activa' : 'Repetir' }}
+            </button>
+
+            <select
+              class="reminder-select"
+              [ngModel]="newReminder()"
+              (ngModelChange)="newReminder.set($event === null ? null : +$event)"
+              name="reminder"
+              aria-label="Recordatorio"
+              title="Aviso antes de empezar"
+            >
+              <option [ngValue]="null">Sin aviso</option>
+              <option [ngValue]="5">5 min antes</option>
+              <option [ngValue]="10">10 min antes</option>
+              <option [ngValue]="15">15 min antes</option>
+              <option [ngValue]="30">30 min antes</option>
+            </select>
+          </div>
 
           @if (repeatEnabled()) {
             <div class="repeat-options">
@@ -273,6 +305,9 @@
                   <span class="tag">P: {{ getPriorityLabel(task.priority) }}</span>
                   @if (task.recurrence?.daysOfWeek?.length) {
                     <span class="tag" title="Tarea repetitiva">↻</span>
+                  }
+                  @if (task.reminderMinutesBefore) {
+                    <span class="tag" title="Recordatorio activo">🔔 {{ task.reminderMinutesBefore }}m</span>
                   }
                 </div>
               </div>
@@ -438,6 +473,19 @@
                   </div>
 
                   <div class="block-actions">
+                    <select
+                      class="block-duration-select"
+                      [ngModel]="task.reminderMinutesBefore ?? null"
+                      (ngModelChange)="planner.updateTaskReminder(task.id, $event === null ? null : +$event)"
+                      aria-label="Recordatorio"
+                      title="Recordatorio antes de empezar"
+                    >
+                      <option [ngValue]="null">🔕</option>
+                      <option [ngValue]="5">🔔 5m</option>
+                      <option [ngValue]="10">🔔 10m</option>
+                      <option [ngValue]="15">🔔 15m</option>
+                      <option [ngValue]="30">🔔 30m</option>
+                    </select>
                     <select
                       class="block-duration-select"
                       [ngModel]="task.durationMinutes"
